@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOFI PHOTOS</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #0a0a0c;
+            --surface: #111114;
+            --surface-elevated: #18181c;
+            --border: #2a2a30;
+            --text: #e8e8ec;
+            --text-dim: #6a6a75;
+            --accent: #8b9dc3;
+            --accent-glow: rgba(139, 157, 195, 0.3);
+            --erase-color: #c38b8b;
+            --restore-color: #8bc3a0;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            min-height: 100vh;
+            background: var(--bg);
+            color: var(--text);
+            overflow-x: hidden;
+        }
+
+        .pixel-grid {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.02) 1px, transparent 1px);
+            background-size: 8px 8px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .floating-pixels {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            overflow: hidden;
+        }
+
+        .fpx {
+            position: absolute;
+            background: var(--accent);
+            opacity: 0.15;
+            animation: float 20s infinite ease-in-out;
+        }
+
+        .fpx:nth-child(1) { width: 4px; height: 4px; top: 10%; left: 5%; }
+        .fpx:nth-child(2) { width: 6px; height: 6px; top: 20%; left: 90%; animation-delay: -2s; }
+        .fpx:nth-child(3) { width: 3px; height: 3px; top: 70%; left: 15%; animation-delay: -4s; }
+        .fpx:nth-child(4) { width: 5px; height: 5px; top: 85%; left: 80%; animation-delay: -6s; }
+        .fpx:nth-child(5) { width: 4px; height: 4px; top: 40%; left: 95%; animation-delay: -8s; }
+        .fpx:nth-child(6) { width: 3px; height: 3px; top: 60%; left: 3%; animation-delay: -10s; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.15; }
+            50% { transform: translateY(-20px) rotate(180deg); opacity: 0.3; }
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 1000;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+        }
+
+        .container {
+            position: relative;
+            z-index: 2;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 40px 20px;
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        .header { text-align: center; margin-bottom: 48px; }
+
+        .logo {
+            font-size: 11px;
+            letter-spacing: 8px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 16px;
+        }
+
+        .title {
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: -1px;
+            background: linear-gradient(135deg, var(--text) 0%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 8px;
+            letter-spacing: 2px;
+        }
+
+        /* ── Upload ── */
+        .upload-zone {
+            background: var(--surface);
+            border: 2px dashed var(--border);
+            padding: 60px 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(135deg, var(--accent-glow) 0%, transparent 50%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--accent);
+            background: var(--surface-elevated);
+        }
+
+        .upload-zone:hover::before, .upload-zone.dragover::before { opacity: 1; }
+
+        .upload-icon {
+            width: 48px; height: 48px;
+            margin: 0 auto 20px;
+            position: relative;
+        }
+
+        .upload-icon::before {
+            content: '';
+            position: absolute;
+            width: 32px; height: 24px;
+            background: var(--accent);
+            left: 50%; top: 50%;
+            transform: translate(-50%, -50%);
+            clip-path: polygon(0% 30%, 30% 30%, 30% 0%, 70% 0%, 70% 30%, 100% 30%, 100% 100%, 0% 100%);
+        }
+
+        .upload-text { font-size: 14px; color: var(--text); margin-bottom: 8px; }
+        .upload-hint { font-size: 11px; color: var(--text-dim); }
+        #file-input { display: none; }
+
+        /* ── Processing ── */
+        .processing {
+            display: none;
+            text-align: center;
+            padding: 60px 40px;
+            background: var(--surface);
+        }
+        .processing.active { display: block; }
+
+        .processing-text {
+            font-size: 11px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 24px;
+        }
+
+        .progress-bar {
+            width: 200px; height: 4px;
+            background: var(--border);
+            margin: 0 auto;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%; width: 0%;
+            background: var(--accent);
+            animation: progress 1.5s ease-in-out forwards;
+        }
+
+        @keyframes progress { 0% { width: 0%; } 100% { width: 100%; } }
+
+        /* ── Results ── */
+        .results { display: none; }
+        .results.active { display: block; }
+
+        /* ── Shared section styles ── */
+        .section-box {
+            background: var(--surface);
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .section-title-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-title {
+            font-size: 9px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+        }
+
+        .badge {
+            font-size: 8px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 2px 8px;
+            background: rgba(139, 157, 195, 0.1);
+            border: 1px solid rgba(139, 157, 195, 0.2);
+            color: var(--accent);
+        }
+
+        /* ── Toggle ── */
+        .toggle-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toggle-label {
+            font-size: 9px;
+            color: var(--text-dim);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .toggle {
+            position: relative;
+            width: 40px; height: 20px;
+            cursor: pointer;
+        }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-track {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--border);
+            transition: background 0.3s ease;
+        }
+        .toggle-thumb {
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 14px; height: 14px;
+            background: var(--text-dim);
+            transition: all 0.3s ease;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+        }
+        .toggle input:checked ~ .toggle-track { background: var(--accent); }
+        .toggle input:checked ~ .toggle-thumb {
+            left: 23px;
+            background: var(--text);
+            filter: drop-shadow(0 0 6px var(--accent));
+        }
+
+        /* ── Drawing Canvas Area ── */
+        .draw-area {
+            display: none;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .draw-area.visible {
+            display: flex;
+        }
+
+        .draw-hint {
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 1px;
+            line-height: 1.6;
+        }
+
+        .draw-hint b {
+            color: var(--erase-color);
+            font-weight: 400;
+        }
+
+        .draw-hint b.restore {
+            color: var(--restore-color);
+        }
+
+        /* Toolbar row */
+        .draw-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .tool-group {
+            display: flex;
+            gap: 2px;
+        }
+
+        .tool-btn {
+            font-family: 'Space Mono', monospace;
+            font-size: 9px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 8px 14px;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .tool-btn:hover {
+            border-color: var(--text-dim);
+            color: var(--text);
+        }
+
+        .tool-btn.active-erase {
+            background: rgba(195, 139, 139, 0.15);
+            border-color: var(--erase-color);
+            color: var(--erase-color);
+        }
+
+        .tool-btn.active-restore {
+            background: rgba(139, 195, 160, 0.15);
+            border-color: var(--restore-color);
+            color: var(--restore-color);
+        }
+
+        .tool-separator {
+            width: 1px;
+            height: 24px;
+            background: var(--border);
+            margin: 0 6px;
+        }
+
+        .brush-size-wrap {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .brush-size-wrap label {
+            font-size: 9px;
+            color: var(--text-dim);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .brush-size-wrap span {
+            font-size: 9px;
+            color: var(--accent);
+            min-width: 20px;
+            text-align: right;
+        }
+
+        .brush-preview {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brush-dot {
+            border-radius: 50%;
+            background: var(--erase-color);
+            opacity: 0.6;
+            transition: all 0.15s ease;
+        }
+
+        /* Canvas container */
+        .draw-canvas-wrap {
+            position: relative;
+            background: var(--bg);
+            padding: 4px;
+            line-height: 0;
+            cursor: none;
+            overflow: hidden;
+        }
+
+        .draw-canvas-wrap canvas {
+            display: block;
+            max-width: 100%;
+        }
+
+        /* Custom cursor */
+        .brush-cursor {
+            position: fixed;
+            border-radius: 50%;
+            border: 1.5px solid var(--erase-color);
+            pointer-events: none;
+            z-index: 999;
+            transform: translate(-50%, -50%);
+            display: none;
+            mix-blend-mode: difference;
+        }
+
+        .brush-cursor.restore-mode {
+            border-color: var(--restore-color);
+        }
+
+        /* Color swatches */
+        .bg-color-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            opacity: 0;
+            height: 0;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .bg-color-row.visible {
+            opacity: 1;
+            height: auto;
+            padding-top: 8px;
+        }
+
+        .bg-color-row label {
+            font-size: 10px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            min-width: 70px;
+        }
+
+        .color-swatches { display: flex; gap: 6px; }
+
+        .swatch {
+            width: 24px; height: 24px;
+            border: 2px solid var(--border);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+        }
+        .swatch:hover { border-color: var(--text-dim); transform: scale(1.1); }
+        .swatch.active {
+            border-color: var(--accent);
+            box-shadow: 0 0 8px var(--accent-glow);
+        }
+        .swatch.active::after {
+            content: '✦';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            color: white;
+            text-shadow: 0 0 4px rgba(0,0,0,0.8);
+        }
+
+        .swatch-transparent {
+            background-image:
+                linear-gradient(45deg, #ccc 25%, transparent 25%),
+                linear-gradient(-45deg, #ccc 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #ccc 75%),
+                linear-gradient(-45deg, transparent 75%, #ccc 75%);
+            background-size: 8px 8px;
+            background-position: 0 0, 0 4px, 4px -4px, -4px 0;
+            background-color: #fff;
+        }
+        .swatch-white { background: #fff; }
+        .swatch-black { background: #000; }
+        .swatch-pink { background: #e8c4c4; }
+        .swatch-blue { background: #c4d4e8; }
+        .swatch-green { background: #c4e8d0; }
+        .swatch-custom { padding: 0; overflow: hidden; }
+        .swatch-custom input[type="color"] {
+            width: 32px; height: 32px;
+            border: none; padding: 0;
+            cursor: pointer;
+            transform: scale(1.5);
+        }
+
+        /* ── Sliders ── */
+        .slider-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px 40px;
+        }
+        @media (max-width: 600px) { .slider-grid { grid-template-columns: 1fr; } }
+
+        .slider-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .slider-row label {
+            font-size: 10px;
+            color: var(--text-dim);
+            min-width: 70px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .slider-row span {
+            font-size: 10px;
+            color: var(--accent);
+            min-width: 28px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            flex: 1; height: 20px;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 2px;
+            background: var(--border);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 14px; height: 14px;
+            margin-top: -6px;
+            background: var(--accent);
+            border: none;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            transition: transform 0.15s ease, filter 0.15s ease;
+            filter: drop-shadow(0 0 4px var(--accent-glow));
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2) rotate(15deg);
+            filter: drop-shadow(0 0 8px var(--accent));
+        }
+        input[type="range"]::-moz-range-track {
+            height: 2px;
+            background: var(--border);
+            border: none;
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 14px; height: 14px;
+            background: var(--accent);
+            border: none;
+            clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+            filter: drop-shadow(0 0 4px var(--accent-glow));
+        }
+
+        /* ── Images ── */
+        .image-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 32px;
+        }
+        @media (max-width: 700px) { .image-section { grid-template-columns: 1fr; } }
+
+        .image-box {
+            background: var(--surface);
+            padding: 16px;
+        }
+        .image-label {
+            font-size: 9px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+        }
+        .image-frame {
+            background: var(--bg);
+            padding: 4px;
+            line-height: 0;
+            position: relative;
+            overflow: hidden;
+        }
+        .image-frame img, .image-frame canvas {
+            max-width: 100%;
+            display: block;
+        }
+        .image-frame.transparent-bg {
+            background-image:
+                linear-gradient(45deg, #1a1a1f 25%, transparent 25%),
+                linear-gradient(-45deg, #1a1a1f 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1a1a1f 75%),
+                linear-gradient(-45deg, transparent 75%, #1a1a1f 75%);
+            background-size: 12px 12px;
+            background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+            background-color: #111116;
+        }
+
+        /* ── Buttons ── */
+        .button-row {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+        }
+        .btn {
+            font-family: 'Space Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            padding: 14px 28px;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .btn:hover { border-color: var(--text-dim); color: var(--text); }
+        .btn-primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg);
+        }
+        .btn-primary:hover {
+            background: var(--text);
+            border-color: var(--text);
+            color: var(--bg);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 40px 20px;
+            font-size: 9px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+        }
+
+        #process-canvas { display: none; }
+    </style>
+</head>
+<body>
+    <div class="pixel-grid"></div>
+    <div class="scanlines"></div>
+    <div class="floating-pixels">
+        <div class="fpx"></div><div class="fpx"></div><div class="fpx"></div>
+        <div class="fpx"></div><div class="fpx"></div><div class="fpx"></div>
+    </div>
+
+    <!-- Brush cursor -->
+    <div class="brush-cursor" id="brush-cursor"></div>
+
+    <div class="container">
+        <header class="header">
+            <div class="logo">✦ pixel lab ✦</div>
+            <h1 class="title">LOFI PHOTOS</h1>
+            <p class="subtitle">transform ur images into 8-bit aesthetic</p>
+        </header>
+
+        <!-- Upload -->
+        <div class="upload-zone" id="upload-zone">
+            <div class="upload-icon"></div>
+            <div class="upload-text">drop image here</div>
+            <div class="upload-hint">or click to browse</div>
+            <input type="file" id="file-input" accept="image/*">
+        </div>
+
+        <!-- Processing -->
+        <div class="processing" id="processing">
+            <div class="processing-text">processing...</div>
+            <div class="progress-bar"><div class="progress-fill"></div></div>
+        </div>
+
+        <!-- Results -->
+        <div class="results" id="results">
+
+            <!-- ── BG Removal Widget ── -->
+            <div class="section-box">
+                <div class="section-header">
+                    <div class="section-title-area">
+                        <span class="section-title">background removal</span>
+                        <span class="badge">draw</span>
+                    </div>
+                    <div class="toggle-wrap">
+                        <span class="toggle-label" id="toggle-status-text">off</span>
+                        <label class="toggle">
+                            <input type="checkbox" id="bg-toggle">
+                            <div class="toggle-track"></div>
+                            <div class="toggle-thumb"></div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Drawing UI (hidden until toggled) -->
+                <div class="draw-area" id="draw-area">
+                    <div class="draw-hint">
+                        paint over the areas you want to <b>erase</b>.
+                        switch to <b class="restore">restore</b> to bring them back.
+                    </div>
+
+                    <div class="draw-toolbar">
+                        <div class="tool-group">
+                            <button class="tool-btn active-erase" id="tool-erase">✕ erase</button>
+                            <button class="tool-btn" id="tool-restore">↺ restore</button>
+                        </div>
+                        <div class="tool-separator"></div>
+                        <div class="brush-size-wrap">
+                            <label>brush</label>
+                            <input type="range" id="brush-size" min="4" max="80" value="24" style="width: 80px;">
+                            <div class="brush-preview">
+                                <div class="brush-dot" id="brush-dot"></div>
+                            </div>
+                            <span id="brush-val">24</span>
+                        </div>
+                        <div class="tool-separator"></div>
+                        <button class="tool-btn" id="tool-undo">↩ undo</button>
+                        <button class="tool-btn" id="tool-clear">✦ clear</button>
+                    </div>
+
+                    <!-- Drawing canvas -->
+                    <div class="draw-canvas-wrap" id="draw-canvas-wrap">
+                        <canvas id="draw-canvas"></canvas>
+                    </div>
+
+                    <!-- Fill color -->
+                    <div class="bg-color-row visible" id="bg-color-row">
+                        <label>fill</label>
+                        <div class="color-swatches">
+                            <div class="swatch swatch-transparent active" data-color="transparent" title="Transparent"></div>
+                            <div class="swatch swatch-white" data-color="#ffffff" title="White"></div>
+                            <div class="swatch swatch-black" data-color="#000000" title="Black"></div>
+                            <div class="swatch swatch-pink" data-color="#e8c4c4" title="Pink"></div>
+                            <div class="swatch swatch-blue" data-color="#c4d4e8" title="Blue"></div>
+                            <div class="swatch swatch-green" data-color="#c4e8d0" title="Green"></div>
+                            <div class="swatch swatch-custom" title="Custom color">
+                                <input type="color" id="custom-color" value="#8b9dc3">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Lofi Controls ── -->
+            <div class="section-box">
+                <div class="section-header">
+                    <span class="section-title">adjust</span>
+                </div>
+                <div class="slider-grid">
+                    <div class="slider-row"><label>pixel</label><input type="range" id="pixelation" min="1" max="64" value="11"><span id="pixel-val">11</span></div>
+                    <div class="slider-row"><label>grain</label><input type="range" id="grain" min="0" max="100" value="70"><span id="grain-val">70</span></div>
+                    <div class="slider-row"><label>contrast</label><input type="range" id="contrast" min="0" max="100" value="47"><span id="contrast-val">47</span></div>
+                    <div class="slider-row"><label>cool</label><input type="range" id="coolshift" min="0" max="50" value="22"><span id="cool-val">22</span></div>
+                    <div class="slider-row"><label>dark</label><input type="range" id="darkness" min="0" max="50" value="17"><span id="dark-val">17</span></div>
+                    <div class="slider-row"><label>vignette</label><input type="range" id="vignette" min="0" max="100" value="40"><span id="vig-val">40</span></div>
+                    <div class="slider-row"><label>warm</label><input type="range" id="warmshift" min="0" max="50" value="3"><span id="warm-val">3</span></div>
+                    <div class="slider-row"><label>light</label><input type="range" id="lightness" min="-50" max="50" value="0"><span id="light-val">0</span></div>
+                </div>
+            </div>
+
+            <!-- ── Image comparison ── -->
+            <div class="image-section">
+                <div class="image-box">
+                    <div class="image-label">original</div>
+                    <div class="image-frame"><img id="original-img" src="" alt="Original"></div>
+                </div>
+                <div class="image-box">
+                    <div class="image-label">lofi output</div>
+                    <div class="image-frame" id="output-frame"><canvas id="output-canvas"></canvas></div>
+                </div>
+            </div>
+
+            <div class="button-row">
+                <button class="btn" id="reset-btn">new image</button>
+                <button class="btn btn-primary" id="download-btn">✦ save</button>
+            </div>
+        </div>
+
+        <footer class="footer">lofiphotos.com</footer>
+    </div>
+
+    <canvas id="process-canvas"></canvas>
+
+    <script>
+    (() => {
+        // ═══════════════════════════ STATE ═══════════════════════════
+        let currentImage = null;
+        let bgRemovalEnabled = false;
+        let selectedBgColor = 'transparent';
+        let brushMode = 'erase';     // 'erase' or 'restore'
+        let brushSize = 24;
+        let isDrawing = false;
+        let lastPt = null;
+
+        // Mask canvas (full-res, used internally): 0 = keep, 255 = remove
+        let maskCanvas = null;
+        let maskCtx = null;
+        let maskW = 0, maskH = 0;
+
+        // Undo history (stores mask snapshots)
+        let undoStack = [];
+        const MAX_UNDO = 20;
+
+        // ═══════════════════════════ DOM ═══════════════════════════
+        const $ = id => document.getElementById(id);
+        const uploadZone = $('upload-zone');
+        const fileInput = $('file-input');
+        const processing = $('processing');
+        const results = $('results');
+        const originalImg = $('original-img');
+        const outputCanvas = $('output-canvas');
+        const processCanvas = $('process-canvas');
+        const ctx = outputCanvas.getContext('2d');
+        const pCtx = processCanvas.getContext('2d');
+        const outputFrame = $('output-frame');
+
+        const bgToggle = $('bg-toggle');
+        const toggleStatusText = $('toggle-status-text');
+        const drawArea = $('draw-area');
+        const drawCanvasWrap = $('draw-canvas-wrap');
+        const drawCanvas = $('draw-canvas');
+        const drawCtx = drawCanvas.getContext('2d');
+        const bgColorRow = $('bg-color-row');
+        const customColorInput = $('custom-color');
+
+        const brushCursor = $('brush-cursor');
+        const brushDot = $('brush-dot');
+        const brushSizeSlider = $('brush-size');
+        const brushValDisplay = $('brush-val');
+
+        const toolErase = $('tool-erase');
+        const toolRestore = $('tool-restore');
+        const toolUndo = $('tool-undo');
+        const toolClear = $('tool-clear');
+
+        const sliders = {
+            pixelation: $('pixelation'), grain: $('grain'),
+            contrast: $('contrast'), coolshift: $('coolshift'),
+            darkness: $('darkness'), vignette: $('vignette'),
+            warmshift: $('warmshift'), lightness: $('lightness')
+        };
+        const vals = {
+            pixel: $('pixel-val'), grain: $('grain-val'),
+            contrast: $('contrast-val'), cool: $('cool-val'),
+            dark: $('dark-val'), vig: $('vig-val'),
+            warm: $('warm-val'), light: $('light-val')
+        };
+
+        // ═══════════════════════════ UPLOAD ═══════════════════════════
+        uploadZone.addEventListener('click', () => fileInput.click());
+        uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+        uploadZone.addEventListener('drop', e => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const f = e.dataTransfer.files[0];
+            if (f && f.type.startsWith('image/')) handleFile(f);
+        });
+        fileInput.addEventListener('change', e => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+        function handleFile(file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                currentImage = new Image();
+                currentImage.onload = () => {
+                    uploadZone.style.display = 'none';
+                    processing.classList.add('active');
+                    setTimeout(() => {
+                        processing.classList.remove('active');
+                        results.classList.add('active');
+                        originalImg.src = e.target.result;
+                        resetBgRemoval();
+                        initDrawCanvas();
+                        applyEffect();
+                    }, 1500);
+                };
+                currentImage.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ═══════════════════════════ DRAW CANVAS SETUP ═══════════════
+        function getDisplaySize() {
+            const maxSize = 500;
+            let w = currentImage.width, h = currentImage.height;
+            if (w > maxSize || h > maxSize) {
+                const r = Math.min(maxSize / w, maxSize / h);
+                w = Math.floor(w * r);
+                h = Math.floor(h * r);
+            }
+            return { w, h };
+        }
+
+        function initDrawCanvas() {
+            const { w, h } = getDisplaySize();
+            maskW = w; maskH = h;
+
+            // Internal mask
+            maskCanvas = document.createElement('canvas');
+            maskCanvas.width = w;
+            maskCanvas.height = h;
+            maskCtx = maskCanvas.getContext('2d');
+            maskCtx.clearRect(0, 0, w, h); // all 0 = keep everything
+
+            // Visible draw canvas
+            drawCanvas.width = w;
+            drawCanvas.height = h;
+            renderDrawCanvas();
+
+            undoStack = [];
+        }
+
+        function renderDrawCanvas() {
+            // Draw the original image
+            drawCtx.clearRect(0, 0, maskW, maskH);
+            drawCtx.drawImage(currentImage, 0, 0, maskW, maskH);
+
+            // Overlay erased areas with a red tint
+            const maskData = maskCtx.getImageData(0, 0, maskW, maskH).data;
+            const imgData = drawCtx.getImageData(0, 0, maskW, maskH);
+            const d = imgData.data;
+
+            for (let i = 0; i < maskW * maskH; i++) {
+                const maskAlpha = maskData[i * 4 + 3]; // we use alpha channel of mask
+                if (maskAlpha > 0) {
+                    const pi = i * 4;
+                    const t = maskAlpha / 255;
+                    // Tint erased areas with a soft red overlay
+                    d[pi]   = Math.round(d[pi]   * (1 - t * 0.5) + 195 * t * 0.5);
+                    d[pi+1] = Math.round(d[pi+1] * (1 - t * 0.7));
+                    d[pi+2] = Math.round(d[pi+2] * (1 - t * 0.7));
+                    d[pi+3] = Math.round(255 * (1 - t * 0.3) + 255 * t * 0.3);
+                }
+            }
+
+            drawCtx.putImageData(imgData, 0, 0);
+
+            // Draw crosshatch on erased areas for extra clarity
+            drawCtx.save();
+            drawCtx.globalCompositeOperation = 'source-atop';
+            drawCtx.restore();
+        }
+
+        // ═══════════════════════════ DRAWING ═══════════════════════════
+        function pushUndo() {
+            const snapshot = maskCtx.getImageData(0, 0, maskW, maskH);
+            undoStack.push(snapshot);
+            if (undoStack.length > MAX_UNDO) undoStack.shift();
+        }
+
+        function popUndo() {
+            if (undoStack.length === 0) return;
+            const snapshot = undoStack.pop();
+            maskCtx.putImageData(snapshot, 0, 0);
+            renderDrawCanvas();
+            applyEffect();
+        }
+
+        function getCanvasPos(e) {
+            const rect = drawCanvas.getBoundingClientRect();
+            const scaleX = drawCanvas.width / rect.width;
+            const scaleY = drawCanvas.height / rect.height;
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        function paintAt(x, y) {
+            const scaleFactor = drawCanvas.width / drawCanvas.getBoundingClientRect().width;
+            const scaledBrush = brushSize * scaleFactor;
+
+            maskCtx.globalCompositeOperation = brushMode === 'erase' ? 'source-over' : 'destination-out';
+            maskCtx.beginPath();
+            maskCtx.arc(x, y, scaledBrush / 2, 0, Math.PI * 2);
+            maskCtx.fillStyle = 'rgba(255, 0, 0, 1)';
+            maskCtx.fill();
+        }
+
+        function paintLine(x0, y0, x1, y1) {
+            const dist = Math.sqrt((x1 - x0) ** 2 + (y1 - y0) ** 2);
+            const steps = Math.max(1, Math.floor(dist / 2));
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                paintAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+            }
+        }
+
+        function onDrawStart(e) {
+            e.preventDefault();
+            isDrawing = true;
+            pushUndo();
+            const p = getCanvasPos(e);
+            lastPt = p;
+            paintAt(p.x, p.y);
+            renderDrawCanvas();
+        }
+
+        function onDrawMove(e) {
+            e.preventDefault();
+            // Update cursor
+            const cx = e.touches ? e.touches[0].clientX : e.clientX;
+            const cy = e.touches ? e.touches[0].clientY : e.clientY;
+            brushCursor.style.left = cx + 'px';
+            brushCursor.style.top = cy + 'px';
+
+            if (!isDrawing) return;
+            const p = getCanvasPos(e);
+            if (lastPt) paintLine(lastPt.x, lastPt.y, p.x, p.y);
+            lastPt = p;
+            renderDrawCanvas();
+        }
+
+        function onDrawEnd(e) {
+            if (!isDrawing) return;
+            isDrawing = false;
+            lastPt = null;
+            applyEffect();
+        }
+
+        drawCanvas.addEventListener('mousedown', onDrawStart);
+        drawCanvas.addEventListener('mousemove', onDrawMove);
+        drawCanvas.addEventListener('mouseup', onDrawEnd);
+        drawCanvas.addEventListener('mouseleave', onDrawEnd);
+        drawCanvas.addEventListener('touchstart', onDrawStart, { passive: false });
+        drawCanvas.addEventListener('touchmove', onDrawMove, { passive: false });
+        drawCanvas.addEventListener('touchend', onDrawEnd);
+
+        // Show/hide brush cursor
+        drawCanvasWrap.addEventListener('mouseenter', () => { brushCursor.style.display = 'block'; });
+        drawCanvasWrap.addEventListener('mouseleave', () => { brushCursor.style.display = 'none'; });
+        document.addEventListener('mousemove', e => {
+            brushCursor.style.left = e.clientX + 'px';
+            brushCursor.style.top = e.clientY + 'px';
+        });
+
+        // ═══════════════════════ TOOLS ═══════════════════════
+        function setMode(mode) {
+            brushMode = mode;
+            toolErase.className = 'tool-btn' + (mode === 'erase' ? ' active-erase' : '');
+            toolRestore.className = 'tool-btn' + (mode === 'restore' ? ' active-restore' : '');
+            brushCursor.classList.toggle('restore-mode', mode === 'restore');
+            brushDot.style.background = mode === 'erase' ? 'var(--erase-color)' : 'var(--restore-color)';
+        }
+
+        toolErase.addEventListener('click', () => setMode('erase'));
+        toolRestore.addEventListener('click', () => setMode('restore'));
+        toolUndo.addEventListener('click', () => popUndo());
+        toolClear.addEventListener('click', () => {
+            pushUndo();
+            maskCtx.clearRect(0, 0, maskW, maskH);
+            renderDrawCanvas();
+            applyEffect();
+        });
+
+        // Brush size
+        function updateBrush() {
+            brushSize = parseInt(brushSizeSlider.value);
+            brushValDisplay.textContent = brushSize;
+            brushCursor.style.width = brushSize + 'px';
+            brushCursor.style.height = brushSize + 'px';
+            const dotSize = Math.max(3, Math.min(16, brushSize * 0.6));
+            brushDot.style.width = dotSize + 'px';
+            brushDot.style.height = dotSize + 'px';
+        }
+        brushSizeSlider.addEventListener('input', updateBrush);
+        updateBrush();
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+            if (!bgRemovalEnabled) return;
+            if (e.key === 'e' || e.key === 'E') setMode('erase');
+            if (e.key === 'r' || e.key === 'R') setMode('restore');
+            if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); popUndo(); }
+            if (e.key === '[') { brushSizeSlider.value = Math.max(4, brushSize - 4); updateBrush(); }
+            if (e.key === ']') { brushSizeSlider.value = Math.min(80, brushSize + 4); updateBrush(); }
+        });
+
+        // ═══════════════════════ BG TOGGLE ═══════════════════════
+        bgToggle.addEventListener('change', () => {
+            bgRemovalEnabled = bgToggle.checked;
+            toggleStatusText.textContent = bgRemovalEnabled ? 'on' : 'off';
+            drawArea.classList.toggle('visible', bgRemovalEnabled);
+            outputFrame.classList.toggle('transparent-bg', bgRemovalEnabled && selectedBgColor === 'transparent');
+            if (bgRemovalEnabled) renderDrawCanvas();
+            applyEffect();
+        });
+
+        function resetBgRemoval() {
+            bgRemovalEnabled = false;
+            bgToggle.checked = false;
+            toggleStatusText.textContent = 'off';
+            drawArea.classList.remove('visible');
+            outputFrame.classList.remove('transparent-bg');
+            undoStack = [];
+        }
+
+        // ═══════════════════════ COLOR SWATCHES ═══════════════════════
+        document.querySelectorAll('.swatch:not(.swatch-custom)').forEach(sw => {
+            sw.addEventListener('click', () => {
+                document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+                sw.classList.add('active');
+                selectedBgColor = sw.dataset.color;
+                outputFrame.classList.toggle('transparent-bg', bgRemovalEnabled && selectedBgColor === 'transparent');
+                applyEffect();
+            });
+        });
+
+        customColorInput.addEventListener('input', e => {
+            document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+            customColorInput.closest('.swatch').classList.add('active');
+            selectedBgColor = e.target.value;
+            outputFrame.classList.remove('transparent-bg');
+            applyEffect();
+        });
+
+        // ═══════════════════════ MAIN EFFECT ═══════════════════════
+        function applyEffect() {
+            if (!currentImage) return;
+
+            const pixelSize = parseInt(sliders.pixelation.value);
+            const grainAmount = parseInt(sliders.grain.value) / 100;
+            const contrastAmount = parseInt(sliders.contrast.value) / 100;
+            const coolAmount = parseInt(sliders.coolshift.value) / 100;
+            const darkAmount = parseInt(sliders.darkness.value) / 100;
+            const vignetteAmount = parseInt(sliders.vignette.value) / 100;
+            const warmAmount = parseInt(sliders.warmshift.value) / 100;
+            const lightnessAmount = parseInt(sliders.lightness.value);
+
+            vals.pixel.textContent = pixelSize;
+            vals.grain.textContent = sliders.grain.value;
+            vals.contrast.textContent = sliders.contrast.value;
+            vals.cool.textContent = sliders.coolshift.value;
+            vals.dark.textContent = sliders.darkness.value;
+            vals.vig.textContent = sliders.vignette.value;
+            vals.warm.textContent = sliders.warmshift.value;
+            vals.light.textContent = sliders.lightness.value;
+
+            const { w, h } = getDisplaySize();
+
+            outputCanvas.width = w;
+            outputCanvas.height = h;
+            processCanvas.width = w;
+            processCanvas.height = h;
+
+            // Pixelation
+            const smallW = Math.floor(w / pixelSize);
+            const smallH = Math.floor(h / pixelSize);
+            pCtx.imageSmoothingEnabled = false;
+            ctx.imageSmoothingEnabled = false;
+            pCtx.clearRect(0, 0, w, h);
+            pCtx.drawImage(currentImage, 0, 0, smallW, smallH);
+            ctx.drawImage(processCanvas, 0, 0, smallW, smallH, 0, 0, w, h);
+
+            let imageData = ctx.getImageData(0, 0, w, h);
+            let data = imageData.data;
+
+            // Deterministic grain
+            let gs = 12345;
+            const rng = () => { gs = (gs * 1664525 + 1013904223) & 0xFFFFFFFF; return (gs >>> 0) / 0xFFFFFFFF; };
+
+            for (let i = 0; i < data.length; i += 4) {
+                let r = data[i], g = data[i+1], b = data[i+2];
+                r *= (1 - coolAmount * 0.3);
+                b = Math.min(255, b * (1 + coolAmount * 0.4));
+                g *= (1 - coolAmount * 0.1);
+                r = Math.min(255, r * (1 + warmAmount * 0.4));
+                g = Math.min(255, g * (1 + warmAmount * 0.15));
+                b *= (1 - warmAmount * 0.3);
+                r += lightnessAmount * 2; g += lightnessAmount * 2; b += lightnessAmount * 2;
+                const df = 1 - darkAmount; r *= df; g *= df; b *= df;
+                const cf = (259 * (contrastAmount * 255 + 255)) / (255 * (259 - contrastAmount * 255));
+                r = cf * (r - 128) + 128; g = cf * (g - 128) + 128; b = cf * (b - 128) + 128;
+                const gn = (rng() - 0.5) * grainAmount * 100;
+                data[i]   = Math.max(0, Math.min(255, r + gn));
+                data[i+1] = Math.max(0, Math.min(255, g + gn));
+                data[i+2] = Math.max(0, Math.min(255, b + gn));
+            }
+
+            // Apply drawn mask
+            if (bgRemovalEnabled && maskCtx) {
+                const maskData = maskCtx.getImageData(0, 0, maskW, maskH).data;
+                const isTransparent = selectedBgColor === 'transparent';
+                let bgR = 0, bgG = 0, bgB = 0;
+                if (!isTransparent) {
+                    const hex = selectedBgColor.replace('#', '');
+                    bgR = parseInt(hex.substring(0, 2), 16);
+                    bgG = parseInt(hex.substring(2, 4), 16);
+                    bgB = parseInt(hex.substring(4, 6), 16);
+                }
+
+                for (let i = 0; i < w * h; i++) {
+                    const maskAlpha = maskData[i * 4 + 3] / 255; // how much to erase
+                    if (maskAlpha > 0) {
+                        const pi = i * 4;
+                        if (isTransparent) {
+                            data[pi + 3] = Math.round(data[pi + 3] * (1 - maskAlpha));
+                        } else {
+                            data[pi]   = Math.round(data[pi]   * (1 - maskAlpha) + bgR * maskAlpha);
+                            data[pi+1] = Math.round(data[pi+1] * (1 - maskAlpha) + bgG * maskAlpha);
+                            data[pi+2] = Math.round(data[pi+2] * (1 - maskAlpha) + bgB * maskAlpha);
+                        }
+                    }
+                }
+            }
+
+            ctx.putImageData(imageData, 0, 0);
+
+            // Vignette + scanlines (respect transparency)
+            const compMode = bgRemovalEnabled && selectedBgColor === 'transparent' ? 'source-atop' : 'source-over';
+            if (vignetteAmount > 0) {
+                const grad = ctx.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.max(w, h) * 0.7);
+                grad.addColorStop(0, 'rgba(0,0,0,0)');
+                grad.addColorStop(0.5, 'rgba(0,0,0,0)');
+                grad.addColorStop(1, `rgba(0,0,20,${vignetteAmount})`);
+                ctx.globalCompositeOperation = compMode;
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+            }
+            ctx.globalCompositeOperation = compMode;
+            ctx.fillStyle = 'rgba(0,0,0,0.08)';
+            for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        Object.values(sliders).forEach(s => s.addEventListener('input', applyEffect));
+
+        // ═══════════════════════ DOWNLOAD ═══════════════════════
+        $('download-btn').addEventListener('click', e => {
+            e.preventDefault();
+            if (!currentImage) return;
+            outputCanvas.toBlob(blob => {
+                if (!blob) return;
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = 'lofi-photo.png';
+                document.body.appendChild(a); a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }, 'image/png');
+        });
+
+        // ═══════════════════════ RESET ═══════════════════════
+        $('reset-btn').addEventListener('click', () => {
+            currentImage = null;
+            results.classList.remove('active');
+            uploadZone.style.display = 'block';
+            fileInput.value = '';
+            resetBgRemoval();
+            outputFrame.classList.remove('transparent-bg');
+            Object.entries({ pixelation: 11, grain: 70, contrast: 47, coolshift: 22, darkness: 17, vignette: 40, warmshift: 3, lightness: 0 })
+                .forEach(([k, v]) => { sliders[k].value = v; });
+        });
+    })();
+    </script>
+</body>
+</html>
